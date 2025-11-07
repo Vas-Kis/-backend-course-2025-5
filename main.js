@@ -11,26 +11,31 @@ program
 program.parse(process.argv);
 
 const { host, port, cache } = program.opts();
+const cache_path = path.resolve(cache);
 
-await fs.mkdir(cache, { recursive: true });
+await fs.mkdir(cache_path, { recursive: true });
 
 const server = http.createServer(async (req, res) => {
-  const code = req.url.slice(1); // наприклад: /200 -> "200"
-  const filePath = path.join(cache, `${code}.jpg`);
+  const code = req.url.slice(1); 
+  const filePath = path.join(cache_path, `${code}.jpeg`);
+  console.log(filePath);
 
   //GET
   if (req.method === "GET") {
     try {
-      const data = await fs.promise.readFile(filePath);
-      res.writeHead(200, { "Content-Type": "image/jpeg" }); // створює хедер відповіді із http статусом та типом вмісту
-      res.end(data);
-    } catch {
+          const data = await fs.readFile(filePath);
+          console.log('Sent something from cache');
+          res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+          res.end(data);
+    } catch(sendError) {
       res.writeHead(404);
       res.end("Not Found");
+      console.error(sendError.message);
     }
+  }
 
   //PUT
-  } else if (req.method === "PUT") {
+  else if (req.method === "PUT") {
     const chunks = [];
     req.on("data", chunk => chunks.push(chunk));
     req.on("end", async () => {
