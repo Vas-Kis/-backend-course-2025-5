@@ -2,6 +2,7 @@ import http from "http";
 import fs from "fs/promises";
 import { Command } from "commander";
 import path from "path";
+import request from 'superagent';
 
 const program = new Command();
 program
@@ -27,10 +28,27 @@ const server = http.createServer(async (req, res) => {
           console.log('Sent something from cache');
           res.writeHead(200, { 'Content-Type': 'image/jpeg' });
           res.end(data);
-    } catch(sendError) {
-      res.writeHead(404);
-      res.end("Not Found");
-      console.error(sendError.message);
+    } catch(fileError) {
+            if (fileError.code === 'ENOENT') {
+              console.log('Not found in cache :', code);
+              try {
+                const httpCatUrl = `https://http.cat/${code}`;
+                const response = await request.get(httpCatUrl).responseType('blob');
+                
+                await fs.writeFile(filePath, response.body);
+                console.log('Saved to cache (from http.cat) :', code);
+                console.log('Sent something from cache');
+                
+                res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+                res.end(response.body);
+              } catch (proxyError) {
+                console.error('Error :', proxyError.message);
+                res.writeHead(404);
+                res.end('Not Found');
+              } 
+            } else {
+              throw fileError; 
+            }
     }
   }
 
