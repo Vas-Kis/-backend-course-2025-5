@@ -24,43 +24,50 @@ const server = http.createServer(async (req, res) => {
   //GET
   if (req.method === "GET") {
     try {
-          const data = await fs.readFile(filePath);
-          console.log('Sent something from cache');
-          res.writeHead(200, { 'Content-Type': 'image/jpeg' });
-          res.end(data);
+      const data = await fs.readFile(filePath);
+      console.log('Sent something from cache');
+      res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+      res.end(data);
     } catch(fileError) {
-            if (fileError.code === 'ENOENT') {
-              console.log('Not found in cache :', code);
-              try {
-                const httpCatUrl = `https://http.cat/${code}`;
-                const response = await request.get(httpCatUrl).responseType('blob');
+        if (fileError.code === 'ENOENT') { // error no entry
+          console.log('Not found in cache :', code);
+            try {
+              const httpCatUrl = `https://http.cat/${code}`;
+              const response = await request.get(httpCatUrl).responseType('blob');
                 
-                await fs.writeFile(filePath, response.body);
-                console.log('Saved to cache (from http.cat) :', code);
-                console.log('Sent something from cache');
+              await fs.writeFile(filePath, response.body);
+              console.log('Saved to cache (from http.cat) :', code);
+              console.log('Sent something from cache');
                 
-                res.writeHead(200, { 'Content-Type': 'image/jpeg' });
-                res.end(response.body);
-              } catch (proxyError) {
-                console.error('Error :', proxyError.message);
-                res.writeHead(404);
-                res.end('Not Found');
-              } 
-            } else {
-              throw fileError; 
-            }
+              res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+              res.end(response.body);
+            } catch (proxyError) {
+              console.error('Error :', proxyError.message);
+              res.writeHead(404);
+              res.end('Not Found');
+            } 
+          } else {
+            throw fileError; 
+        }
     }
   }
 
   //PUT
   else if (req.method === "PUT") {
-    const chunks = [];
-    req.on("data", chunk => chunks.push(chunk));
-    req.on("end", async () => {
-      const body = Buffer.concat(chunks);
-      await fs.promise.writeFile(filePath, body);
-      res.writeHead(201);
-      res.end("Created");
+ const body = [];
+          req.on('data', (chunk) => body.push(chunk));
+          req.on('end', async () => {
+            try {
+              const buffer = Buffer.concat(body);
+              await fs.writeFile(filePath, buffer);
+              console.log('Something written to cache');
+              res.writeHead(201);
+              res.end('Created');
+            } catch (writeError) {
+              console.error('Error :', writeError.message);
+              res.writeHead(500);
+              res.end('Server Error');
+            }
     });
 
   //DELETE
